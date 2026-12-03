@@ -1,3 +1,4 @@
+
 <template>
   <main class="us-home">
     <!-- HERO -->
@@ -34,6 +35,8 @@
         <div class="purple-orb" aria-hidden="true"></div>
       </div>
     </section>
+
+    <CampaignNoticeboard />
 
     <!-- MISSION: INFINITE FULL-WIDTH CAROUSEL -->
     <section class="mission-section">
@@ -168,45 +171,44 @@
           Explore all stories →
         </RouterLink>
       </div>
+        <p v-if="storiesLoading" class="stories-status">
+        Loading latest stories...
+      </p>
 
+      <p v-else-if="storiesError" class="stories-status">
+        {{ storiesError }}
+      </p>
+
+      <p v-else-if="latestStories.length === 0" class="stories-status">
+        New stories will be shared here soon.
+      </p>
       <div class="stories-grid">
-        <article class="story-card">
-          <img src="/src/assets/stud.jpg" alt="A student pursuing their education" loading="lazy" />
-          <div class="story-card-content">
-            <span class="story-category">LEADERSHIP DEVELOPMENT</span>
-            <h3>A Student’s Journey</h3>
-            <p>A story of perseverance, opportunity and the hope that education can bring.</p>
-            <RouterLink to="/blog/a-students-journey" class="story-link">Read the story ↗</RouterLink>
-          </div>
-        </article>
+        <article
+          v-for="story in latestStories"
+          :key="story.id"
+          class="story-card"
+        >
+          <img
+            :src="story.imageUrl || storyImages[story.slug] || studentImage"
+            :alt="story.title"
+            loading="lazy"
+          />
 
-        <article class="story-card">
-          <img src="/src/assets/hope.jpg" alt="Children learning and taking part in activities" loading="lazy" />
           <div class="story-card-content">
-            <span class="story-category">CHILDREN</span>
-            <h3>Hope for the Children</h3>
-            <p>Creating spaces where children can learn, grow and experience care and encouragement.</p>
-            <RouterLink to="/blog/hope-for-the-children" class="story-link">Read the story ↗</RouterLink>
-          </div>
-        </article>
+            <span class="story-category">
+              {{ story.category }}
+            </span>
 
-        <article class="story-card">
-          <img src="/src/assets/mentorship.jpg" alt="A mentor encouraging a young person" loading="lazy" />
-          <div class="story-card-content">
-            <span class="story-category">YOUTH</span>
-            <h3>Growing Through Mentorship</h3>
-            <p>Discover the impact of guidance, discipleship and relationships that help people grow.</p>
-            <RouterLink to="/blog/growing-through-mentorship" class="story-link">Read the story ↗</RouterLink>
-          </div>
-        </article>
+            <h3>{{ story.title }}</h3>
 
-        <article class="story-card">
-          <img src="/src/assets/com.jpg" alt="Community members working together" loading="lazy" />
-          <div class="story-card-content">
-            <span class="story-category">COMMUNITY</span>
-            <h3>Stronger Communities</h3>
-            <p>Local people and ministries working together to bring meaningful change to their communities.</p>
-            <RouterLink to="/blog/stronger-communities" class="story-link">Read the story ↗</RouterLink>
+            <p>{{ story.excerpt }}</p>
+
+            <RouterLink
+              :to="`/blog/${story.slug}`"
+              class="story-link"
+            >
+              Read Story →
+            </RouterLink>
           </div>
         </article>
       </div>
@@ -246,6 +248,12 @@
   import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
   import { RouterLink, useRouter } from 'vue-router'
   import DonationModal from '../components/DonationModal.vue'
+  import CampaignNoticeboard from '../components/campaigns/CampaignNoticeboard.vue'
+  import { fetchStories } from '../services/storyService'
+  import studentImage from '../assets/stud.jpg'
+  import childrenImage from '../assets/hope.jpg'
+  import mentorshipImage from '../assets/mentorship.jpg'
+  import communityImage from '../assets/com.jpg'
 
   const router = useRouter()
 
@@ -257,7 +265,31 @@
   const missionIndex = ref(0)
 
   const amounts = [25, 50, 100, 250]
+  const latestStories = ref([])
+const storiesLoading = ref(false)
+const storiesError = ref('')
 
+const storyImages = {
+  'a-students-journey': studentImage,
+  'hope-for-the-children': childrenImage,
+  'growing-through-mentorship': mentorshipImage,
+  'stronger-communities': communityImage,
+}
+
+async function loadLatestStories() {
+  storiesLoading.value = true
+  storiesError.value = ''
+
+  try {
+    const response = await fetchStories(1, 4)
+    latestStories.value = response.stories
+  } catch (error) {
+    console.error('Unable to load stories:', error)
+    storiesError.value = 'Stories could not be loaded. Please try again later.'
+  } finally {
+    storiesLoading.value = false
+  }
+}
   const designations = [
     { value: 'where-needed', label: 'Where Most Needed' },
     { value: 'dogs', label: 'Youth Discipleship (DoGs)' },
@@ -381,7 +413,10 @@ async function continueToDonation(donationDetails) {
 
   onMounted(async () => {
     await nextTick()
+
     setInitialMissionSlide()
+    loadLatestStories()
+
     window.addEventListener('resize', setInitialMissionSlide)
     window.addEventListener('keydown', handleDonationKeydown)
   })
@@ -487,6 +522,12 @@ document.body.style.overflow = ''
 .stories h2 { margin-bottom: 20px; }
 .stories-heading > p { color: #e2d7e9; font-size: 15px; line-height: 1.9; margin-bottom: 27px; }
 .stories-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem; width: 100%; }
+.stories-status {
+  width: 100%;
+  text-align: center;
+  color: #eee1f5;
+  padding: 20px;
+}
 .story-card { overflow: hidden; border-radius: 12px; background: #fff; box-shadow: 0 12px 35px rgba(30,20,60,.08); transition: transform .3s ease, box-shadow .3s ease; }
 .story-card:hover { transform: translateY(-6px); box-shadow: 0 18px 45px rgba(30,20,60,.14); }
 .story-card img { display: block; width: 100%; height: 220px; object-fit: cover; }
@@ -590,6 +631,32 @@ document.body.style.overflow = ''
   .home-cta { grid-template-columns: 1fr; gap: 35px; }
   .home-donation-form { width: 100%; max-width: 650px; }
 }
+/* Responsive mission carousel */
+@media (max-width: 900px) {
+  .mission-slide {
+    grid-template-columns: 1fr;
+  }
+
+  .mission-slide-image {
+    width: 100%;
+    height: 320px;
+  }
+
+  .mission-slide-content {
+    width: 100%;
+    padding: 32px;
+  }
+}
+
+@media (max-width: 650px) {
+  .mission-slide-image {
+    height: 240px;
+  }
+
+  .mission-slide-content {
+    padding: 24px 20px;
+  }
+}
 @media (max-width: 650px) {
   .section-pad { padding: 58px 22px; }
   .hero { grid-template-columns: 1fr; padding: 55px 22px 65px; gap: 35px; }
@@ -655,6 +722,8 @@ document.body.style.overflow = ''
   .home-amount-grid { grid-template-columns: repeat(2, 1fr); }
   .home-cta { gap: 28px; }
 }
+
+
 @media (prefers-reduced-motion: reduce) {
   .impact-card, .btn, .story-card, .mission-track { transition: none; scroll-behavior: auto; }
   .impact-card:hover, .story-card:hover, .btn:hover { transform: none; }

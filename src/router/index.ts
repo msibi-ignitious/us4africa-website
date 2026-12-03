@@ -42,6 +42,16 @@ const routes = [
     name: "blog-post",
     component: () => import("../views/BlogPost.vue"),
   },
+  {
+    path: "/campaigns",
+    name: "campaigns",
+    component: () => import("../views/Campaigns.vue"),
+  },
+  {
+    path: "/campaigns/:slug",
+    name: "campaign-detail",
+    component: () => import("../views/CampaignDetail.vue"),
+  },
 
   // ADMIN ROUTES
   {
@@ -65,6 +75,12 @@ const routes = [
     path: "/admin/donations",
     name: "admin-donations",
     component: () => import("../views/admin/AdminDonations.vue"),
+    meta: { requiresAdmin: true },
+  },
+  {
+    path: "/admin/campaigns",
+    name: "admin-campaigns",
+    component: () => import("../views/admin/AdminCampaigns.vue"),
     meta: { requiresAdmin: true },
   },
   {

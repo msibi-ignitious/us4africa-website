@@ -70,12 +70,7 @@ onUnmounted(() => {
         navbar
       >
         <MDBNavbarNav right class="site-navbar-nav">
-          <MDBNavbarItem>
-            <RouterLink to="/" class="nav-link" @click="closeMenu">
-              Home
-            </RouterLink>
-          </MDBNavbarItem>
-
+          
           <MDBNavbarItem>
             <RouterLink to="/about" class="nav-link" @click="closeMenu">
               About Us
@@ -85,6 +80,12 @@ onUnmounted(() => {
           <MDBNavbarItem>
             <RouterLink to="/programs" class="nav-link" @click="closeMenu">
               Our Works
+            </RouterLink>
+          </MDBNavbarItem>
+
+          <MDBNavbarItem>
+            <RouterLink to="/campaigns" class="nav-link" @click="closeMenu">
+              Campaigns
             </RouterLink>
           </MDBNavbarItem>
 

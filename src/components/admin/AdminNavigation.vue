@@ -23,16 +23,12 @@ function logout() {
     </div>
 
     <nav class="nav-links">
-      <RouterLink to="/admin/dashboard">
-        Dashboard
-      </RouterLink>
-
-      <RouterLink to="/admin/donors">
-        Donors
-      </RouterLink>
-      <RouterLink to="/admin/donations">
-        Donations
-      </RouterLink>
+      <nav class="nav-links">
+      <RouterLink to="/admin/dashboard">Dashboard</RouterLink>
+      <RouterLink to="/admin/donors">Donors</RouterLink>
+      <RouterLink to="/admin/donations">Donations</RouterLink>
+      <RouterLink to="/admin/campaigns">Campaigns</RouterLink>
+</nav>
     </nav>
 
     <button class="logout-button" @click="logout">

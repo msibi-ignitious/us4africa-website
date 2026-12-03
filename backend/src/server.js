@@ -11,6 +11,8 @@ import authRouter from './routes/auth.js';
 import donorsRouter from './routes/donors.js';
 import donationsRouter from './routes/donations.js';
 import exportsRouter from './routes/exports.js';
+import campaignsRouter from './routes/campaigns.js';
+import storiesRouter from './routes/stories.js';
 
 const app = express();
 
@@ -51,7 +53,10 @@ app.use('/api/health', healthRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/donors', donorsRouter);
 app.use('/api/donations', donationsRouter);
+app.use('/api/campaigns', campaignsRouter);
+app.use('/api/stories', storiesRouter);
 app.use('/api/exports', exportsRouter);
+
 
 // Error handling
 app.use((err, _req, res, _next) => {

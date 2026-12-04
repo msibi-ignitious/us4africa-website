@@ -213,6 +213,10 @@ const currentYear = new Date().getFullYear();
               <RouterLink to="/terms">
                 Terms of Use
               </RouterLink>
+
+              <RouterLink to="/admin/login" class="footer-admin-link">
+                Admin Login
+              </RouterLink>
             </div>
           </MDBCol>
         </MDBRow>
@@ -433,6 +437,15 @@ const currentYear = new Date().getFullYear();
   color: #716778;
   font-size: 0.83rem;
   line-height: 1.7;
+}
+
+.footer-admin-link {
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.footer-admin-link:hover {
+  opacity: 1;
 }
 
 .legal-links {

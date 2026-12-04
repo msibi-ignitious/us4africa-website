@@ -1,3 +1,4 @@
+
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://localhost:4000/api";
 
@@ -13,13 +14,20 @@ export async function apiRequest<T>(
     throw new Error("Your session has expired. Please sign in again.");
   }
 
+  const isFormData = options.body instanceof FormData;
+
+  const headers = new Headers(options.headers);
+
+  // Let the browser set the multipart boundary for file uploads.
+  if (!isFormData && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
+  headers.set("Authorization", `Bearer ${token}`);
+
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-      Authorization: `Bearer ${token}`,
-    },
+    headers,
   });
 
   if (response.status === 401) {

@@ -14,7 +14,10 @@
 
     <section class="featured-section" v-if="featuredPost">
       <div class="featured-image">
-        <img :src="featuredPost.image" :alt="featuredPost.title">
+        <img
+          :src="getStoryImage(featuredPost)"
+          :alt="featuredPost.title"
+        >
       </div>
 
       <div class="featured-content">
@@ -56,7 +59,17 @@
           {{ category }}
         </button>
       </div>
+      <p v-if="storiesLoading" class="empty-state">
+        Loading stories...
+      </p>
 
+      <p v-else-if="storiesError" class="empty-state">
+        {{ storiesError }}
+      </p>
+
+      <p v-else-if="stories.length === 0" class="empty-state">
+        No stories have been published yet.
+      </p>
       <div class="blog-grid">
         <article
           v-for="post in filteredPosts"
@@ -64,7 +77,11 @@
           class="blog-card"
         >
           <RouterLink :to="`/blog/${post.slug}`" class="card-image">
-            <img :src="post.image" :alt="post.title" loading="lazy">
+            <img
+              :src="getStoryImage(post)"
+              :alt="post.title"
+              loading="lazy"
+            >
           </RouterLink>
 
           <div class="card-content">
@@ -107,26 +124,45 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
+
+import { computed, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
-import { blogPosts } from "../data/blogPosts";
+import { fetchStories } from "../services/storyService";
 
+import studentImage from "../assets/stud.jpg";
+import childrenImage from "../assets/hope.jpg";
+import mentorshipImage from "../assets/mentorship.jpg";
+import communityImage from "../assets/com.jpg";
+
+const stories = ref([]);
 const selectedCategory = ref("All Stories");
+const storiesLoading = ref(false);
+const storiesError = ref("");
 
-const categories = [
+const storyImages = {
+  "a-students-journey": studentImage,
+  "hope-for-the-children": childrenImage,
+  "growing-through-mentorship": mentorshipImage,
+  "stronger-communities": communityImage,
+};
+
+const categories = computed(() => [
   "All Stories",
-  "Leadership Development",
-  "Children Outreach",
-  "Youth ",
-  "Community Development"
-];
+  ...new Set(stories.value.map(story => story.category).filter(Boolean))
+]);
+
+const sortedStories = computed(() =>
+  [...stories.value].sort(
+    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+  )
+);
 
 const featuredPost = computed(() =>
-  blogPosts.find(post => post.featured) || blogPosts[0]
+  sortedStories.value.find(post => post.featured) || sortedStories.value[0] || null
 );
 
 const filteredPosts = computed(() =>
-  blogPosts.filter(post => {
+  sortedStories.value.filter(post => {
     const matchesCategory =
       selectedCategory.value === "All Stories" ||
       post.category === selectedCategory.value;
@@ -135,13 +171,38 @@ const filteredPosts = computed(() =>
   })
 );
 
+function getStoryImage(story) {
+  return story.imageUrl || storyImages[story.slug] || studentImage;
+}
+
+async function loadStories() {
+  storiesLoading.value = true;
+  storiesError.value = "";
+
+  try {
+    const response = await fetchStories(1, 100);
+    stories.value = response.stories;
+  } catch (error) {
+    console.error("Unable to load stories:", error);
+    storiesError.value = "We couldn't load the stories. Please try again later.";
+  } finally {
+    storiesLoading.value = false;
+  }
+}
+
 function formatDate(date) {
-  return new Date(`${date}T12:00:00`).toLocaleDateString("en-US", {
+  if (!date) return "";
+
+  return new Date(date).toLocaleDateString("en-US", {
     month: "long",
     day: "numeric",
     year: "numeric"
   });
 }
+
+onMounted(() => {
+  loadStories();
+});
 </script>
 
 <style scoped>

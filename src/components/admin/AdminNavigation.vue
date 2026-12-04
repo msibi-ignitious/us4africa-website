@@ -21,14 +21,12 @@ function logout() {
         <span>Admin Portal</span>
       </div>
     </div>
-
     <nav class="nav-links">
-      <nav class="nav-links">
       <RouterLink to="/admin/dashboard">Dashboard</RouterLink>
       <RouterLink to="/admin/donors">Donors</RouterLink>
       <RouterLink to="/admin/donations">Donations</RouterLink>
       <RouterLink to="/admin/campaigns">Campaigns</RouterLink>
-</nav>
+      <RouterLink to="/admin/stories">Stories</RouterLink>
     </nav>
 
     <button class="logout-button" @click="logout">

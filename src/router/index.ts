@@ -84,6 +84,12 @@ const routes = [
     meta: { requiresAdmin: true },
   },
   {
+    path: "/admin/stories",
+    name: "admin-stories",
+    component: () => import("../views/admin/Stories.vue"),
+    meta: { requiresAdmin: true },
+  },
+  {
     path: '/partners',
     name: 'partners',
     component: () => import('../views/Partners.vue')

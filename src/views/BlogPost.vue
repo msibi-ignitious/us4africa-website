@@ -1,6 +1,11 @@
 
 <template>
-  <main v-if="post" class="article-page">
+  <main v-if="loading" class="not-found">
+    <h1>Loading story...</h1>
+    <p>Please wait while we retrieve the article.</p>
+  </main>
+
+  <main v-else-if="post" class="article-page">
     <section class="article-hero">
       <RouterLink to="/blog" class="back-link">
         ← Back to all stories
@@ -19,7 +24,7 @@
     </section>
 
     <div class="article-cover">
-      <img :src="post.image" :alt="post.title">
+      <img :src="getStoryImage(post)" :alt="post.title">
     </div>
 
     <article class="article-body">
@@ -57,7 +62,7 @@
             :to="`/blog/${item.slug}`"
             class="related-card"
           >
-            <img :src="item.image" :alt="item.title">
+            <img :src="getStoryImage(item)" :alt="item.title">
             <div>
               <span>{{ item.category }}</span>
               <h3>{{ item.title }}</h3>
@@ -70,37 +75,96 @@
   </main>
 
   <main v-else class="not-found">
-    <span class="eyebrow">STORY NOT FOUND</span>
-    <h1>We couldn't find this story.</h1>
-    <p>The article may have moved or no longer be available.</p>
+    <span class="eyebrow">
+      {{ loadError ? 'UNABLE TO LOAD STORY' : 'STORY NOT FOUND' }}
+    </span>
+
+    <h1>
+      {{ loadError ? 'Something went wrong.' : "We couldn't find this story." }}
+    </h1>
+
+    <p>
+      {{ loadError || 'The article may have moved or is no longer available.' }}
+    </p>
+
     <RouterLink to="/blog">Return to the blog →</RouterLink>
   </main>
 </template>
 
 <script setup>
-import { computed } from "vue";
+
+import { computed, ref, watch } from "vue";
 import { RouterLink, useRoute } from "vue-router";
-import { blogPosts } from "../data/blogPosts";
+import { fetchStory, fetchStories } from "../services/storyService";
+
+import studentImage from "../assets/stud.jpg";
+import childrenImage from "../assets/hope.jpg";
+import mentorshipImage from "../assets/mentorship.jpg";
+import communityImage from "../assets/com.jpg";
 
 const route = useRoute();
 
-const post = computed(() =>
-  blogPosts.find(item => item.slug === route.params.slug)
-);
+const post = ref(null);
+const relatedStories = ref([]);
+const loading = ref(true);
+const loadError = ref("");
+
+const storyImages = {
+  "a-students-journey": studentImage,
+  "hope-for-the-children": childrenImage,
+  "growing-through-mentorship": mentorshipImage,
+  "stronger-communities": communityImage,
+};
+
+function getStoryImage(story) {
+  return story.imageUrl || storyImages[story.slug] || studentImage;
+}
 
 const relatedPosts = computed(() =>
-  blogPosts
+  relatedStories.value
     .filter(item => item.slug !== post.value?.slug)
     .slice(0, 2)
 );
 
+async function loadPost(slug) {
+  if (!slug) return;
+
+  loading.value = true;
+  loadError.value = "";
+  post.value = null;
+  relatedStories.value = [];
+
+  try {
+    const [storyResponse, storiesResponse] = await Promise.all([
+      fetchStory(slug),
+      fetchStories(1, 20),
+    ]);
+
+    post.value = storyResponse.story;
+    relatedStories.value = storiesResponse.stories;
+  } catch (error) {
+    console.error("Unable to load story:", error);
+    loadError.value = "Unable to load this story. Please try again later.";
+  } finally {
+    loading.value = false;
+  }
+}
+
 function formatDate(date) {
-  return new Date(`${date}T12:00:00`).toLocaleDateString("en-US", {
+  if (!date) return "";
+
+  return new Date(date).toLocaleDateString("en-US", {
     month: "long",
     day: "numeric",
     year: "numeric"
   });
 }
+
+watch(
+  () => route.params.slug,
+  slug => loadPost(slug),
+  { immediate: true }
+);
 </script>
 
 <style scoped>

@@ -82,13 +82,6 @@ onUnmounted(() => {
               Our Works
             </RouterLink>
           </MDBNavbarItem>
-
-          <MDBNavbarItem>
-            <RouterLink to="/campaigns" class="nav-link" @click="closeMenu">
-              Campaigns
-            </RouterLink>
-          </MDBNavbarItem>
-
           <MDBNavbarItem>
             <RouterLink
               to="/get-involved"

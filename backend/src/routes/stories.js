@@ -1,11 +1,58 @@
 
+import { createRequire } from 'node:module';
 import { Router } from 'express';
 import { z } from 'zod';
 
 import { prisma } from '../db.js';
 import { requireAdmin } from '../middleware/auth.js';
 
+import multer from 'multer';
+import mammoth from 'mammoth';
+//import pdfParse from 'pdf-parse';
+
 const router = Router();
+const require = createRequire(import.meta.url);
+const pdfParse = require('pdf-parse');
+
+// =====================================================
+// STORY DOCUMENT UPLOAD CONFIGURATION
+// =====================================================
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 5 * 1024 * 1024,
+    files: 1
+  },
+  fileFilter: (req, file, callback) => {
+    const allowedTypes = [
+      'application/pdf',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    ];
+
+    if (!allowedTypes.includes(file.mimetype)) {
+      return callback(
+        new Error('Only Word (.docx) and PDF (.pdf) files are allowed.')
+      );
+    }
+
+    callback(null, true);
+  }
+});
+
+function handleDocumentUpload(req, res, next) {
+  upload.single('document')(req, res, error => {
+    if (error) {
+      return res.status(400).json({
+        error: error.code === 'LIMIT_FILE_SIZE'
+          ? 'Document exceeds the 5 MB upload limit.'
+          : error.message
+      });
+    }
+
+    next();
+  });
+}
 
 const storyStatus = z.enum([
   'DRAFT',
@@ -85,6 +132,171 @@ function handleStoryError(error, res, message) {
     error: message
   });
 }
+
+// =====================================================
+// DOCUMENT EXTRACTION ENDPOINT
+// =====================================================
+
+// POST /api/stories/extract-document
+// Extract story details from a Word or PDF document.
+router.post(
+  '/extract-document',
+  requireAdmin,
+  handleDocumentUpload,
+  async (req, res) => {
+    if (!req.file) {
+      return res.status(400).json({
+        error: 'Please select a document to upload.'
+      });
+    }
+
+    try {
+      const buffer = req.file.buffer;
+      const filename = req.file.originalname.toLowerCase();
+
+      let extractedText = '';
+
+      if (filename.endsWith('.pdf')) {
+        if (buffer.subarray(0, 5).toString() !== '%PDF-') {
+          return res.status(400).json({
+            error: 'The uploaded file is not a valid PDF.'
+          });
+        }
+
+        const result = await pdfParse(buffer);
+        extractedText = result.text;
+      } else if (filename.endsWith('.docx')) {
+        if (buffer.subarray(0, 2).toString() !== 'PK') {
+          return res.status(400).json({
+            error: 'The uploaded file is not a valid Word document.'
+          });
+        }
+
+        const result = await mammoth.extractRawText({ buffer });
+        extractedText = result.value;
+      } else {
+        return res.status(400).json({
+          error: 'Only DOCX and PDF documents are supported.'
+        });
+      }
+
+      extractedText = extractedText
+        .replace(/\r\n/g, '\n')
+        .replace(/\r/g, '\n')
+        .replace(/[ \t]+/g, ' ')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+
+      if (!extractedText || extractedText.length < 30) {
+        return res.status(422).json({
+          error: 'The document does not contain enough readable text.'
+        });
+      }
+
+      if (extractedText.length > 100000) {
+        return res.status(422).json({
+          error: 'The document contains too much text.'
+        });
+      }
+
+      const blocks = extractedText
+        .split(/\n\s*\n/)
+        .map(block => block.trim())
+        .filter(Boolean);
+
+      if (
+        blocks.length > 100 ||
+        blocks.some(block => block.length > 10000)
+      ) {
+        return res.status(422).json({
+          error: 'The document has too many or excessively long paragraphs.'
+        });
+      }
+
+      const lines = extractedText
+        .split('\n')
+        .map(line => line.trim())
+        .filter(Boolean);
+
+      const title = lines[0].slice(0, 200);
+
+      const storyBlocks = [...blocks];
+
+      if (storyBlocks.length > 0 && storyBlocks[0].startsWith(lines[0])) {
+        storyBlocks[0] = storyBlocks[0]
+          .slice(lines[0].length)
+          .trim();
+      }
+
+      const contentBlocks = storyBlocks.filter(Boolean);
+
+      if (contentBlocks.length === 0) {
+        return res.status(422).json({
+          error: 'No story content could be extracted.'
+        });
+      }
+
+      const introduction = contentBlocks[0];
+      const paragraphs = contentBlocks.slice(1);
+
+      const excerptSource = contentBlocks.join(' ');
+
+      const excerpt = excerptSource.length > 450
+        ? excerptSource.slice(0, 447).trim() + '...'
+        : excerptSource;
+
+      const categoryRules = [
+        {
+          keywords: ['children', 'child', 'kids', 'school'],
+          category: 'Children Outreach'
+        },
+        {
+          keywords: ['youth', 'young people', 'discipleship'],
+          category: 'Youth'
+        },
+        {
+          keywords: ['leadership', 'leader', 'mentorship'],
+          category: 'Leadership Development'
+        },
+        {
+          keywords: ['community', 'families', 'development'],
+          category: 'Community Development'
+        }
+      ];
+
+      const lowerText = extractedText.toLowerCase();
+
+      const matchedCategory = categoryRules.find(rule =>
+        rule.keywords.some(keyword => lowerText.includes(keyword))
+      );
+
+      const wordCount = extractedText.split(/\s+/).length;
+      const readTime = `${Math.max(1, Math.ceil(wordCount / 200))} min read`;
+
+      return res.json({
+        message: 'Document extracted successfully.',
+        story: {
+          title,
+          category: matchedCategory
+            ? matchedCategory.category
+            : 'Community Development',
+          excerpt,
+          date: new Date().toISOString(),
+          readTime,
+          introduction,
+          paragraphs
+        }
+      });
+
+    } catch (error) {
+      console.error('Story document extraction failed:', error);
+
+      return res.status(422).json({
+        error: 'Unable to extract the document. Please check that it is a valid, readable Word or PDF file.'
+      });
+    }
+  }
+);
 
 
 // =====================================================
